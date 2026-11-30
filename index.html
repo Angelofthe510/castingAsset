@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A browsable gallery of character artwork and reference assets.">
+  <title>Character Assets | Casting Asset Library</title>
+  <style>
+    :root { color-scheme:dark; --ink:#eaf0ff;--muted:#9aa8c7;--paper:#090d18;--panel:#111827;--panel2:#172033;--line:#2b3650;--blue:#72a7ff;--orange:#ff9f43;--radius:20px;--shadow:0 18px 50px rgba(0,0,0,.28) }
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5}a{color:inherit}button,input{font:inherit}
+    .site-header{height:72px;padding:0 clamp(22px,5vw,72px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:rgba(9,13,24,.9)}
+    .brand{text-decoration:none;font-weight:800}.header-note{font-size:.78rem;font-weight:800;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+    .shell{width:min(1460px,calc(100% - 44px));margin:auto}.hero{padding:clamp(70px,10vw,130px) 0 46px;max-width:850px}
+    .eyebrow{margin:0 0 14px;color:var(--blue);font-size:.78rem;letter-spacing:.15em;font-weight:800;text-transform:uppercase}
+    h1{font-size:clamp(3rem,7vw,6.8rem);letter-spacing:-.065em;line-height:.96;margin:0}.intro{color:var(--muted);font-size:clamp(1.05rem,2vw,1.3rem);max-width:700px;margin:25px 0 0}
+    .tools{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:20px;border-bottom:1px solid var(--line)}
+    .tools label{display:block;font-size:.85rem;font-weight:750;color:var(--muted);margin-bottom:8px}
+    .search{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 15px;width:min(100%,355px)}
+    .count{color:var(--muted);font-size:.9rem}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;padding:30px 0 100px}
+    .card{display:block;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;text-decoration:none;box-shadow:var(--shadow);transition:transform .2s,border-color .2s}
+    .card:hover,.card:focus-visible{transform:translateY(-5px);border-color:var(--blue);outline:none}
+    .thumb{display:grid;place-items:center;aspect-ratio:4/3;background:#161e32;overflow:hidden}
+    .thumb img{width:100%;height:100%;object-fit:contain;display:block}
+    .thumb .file-symbol{font-size:3rem;color:var(--blue)}
+    .card-text{padding:17px 18px 19px}.card-text h2{font-size:1.08rem;line-height:1.3;margin:0 0 6px;overflow-wrap:anywhere}
+    .meta{margin:0;font-size:.83rem;color:var(--muted);overflow-wrap:anywhere}.tag{display:inline-block;margin-top:12px;color:var(--blue);font-size:.75rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+    .message{grid-column:1/-1;background:var(--panel);border:1px dashed var(--line);border-radius:var(--radius);padding:36px;color:var(--muted)}
+    .message h2{margin:0 0 10px;color:var(--ink)}.message a{color:var(--blue)}
+    footer{border-top:1px solid var(--line);color:var(--muted);padding:28px clamp(22px,5vw,72px);display:flex;justify-content:space-between;gap:15px;font-size:.86rem}
+    @media(max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:750px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.shell{width:min(100% - 28px,1460px)}.site-header{height:64px;padding:0 16px}.card-text{padding:13px}.hero{padding-top:70px}}
+    @media(max-width:450px){.grid{grid-template-columns:1fr}.search{width:100%}footer{flex-direction:column}}
+    @media(prefers-reduced-motion:reduce){.card{transition:none}}
+  </style>
+</head>
+<body>
+  <header class="site-header"><a class="brand" href="./">Character Assets</a><a class="header-note" href="https://github.com/Angelofthe510/castingAsset/tree/main/characters">GitHub library ↗</a></header>
+  <main class="shell">
+    <section class="hero"><p class="eyebrow">Casting asset library</p><h1>Character Assets</h1><p class="intro">A growing collection of characters, portraits, costume studies and reference images. Select any thumbnail to see the full-sized asset.</p></section>
+    <section aria-label="Asset gallery">
+      <div class="tools"><div><label for="search">Find an asset</label><input id="search" class="search" type="search" placeholder="Search by filename or folder…" autocomplete="off"></div><span id="count" class="count" aria-live="polite">Loading assets…</span></div>
+      <div id="gallery" class="grid" aria-live="polite"><div class="message">Loading character images…</div></div>
+    </section>
+  </main>
+  <footer><span>Character Assets · Angel's project archive</span><span>Images are displayed from the repository's <code>characters/</code> folder.</span></footer>
+  <script>
+  (() => {
+    'use strict';
+    const owner='Angelofthe510', repo='castingAsset', branch='main';
+    const apiRoot='https://api.github.com/repos/'+owner+'/'+repo+'/contents/';
+    const imageExt=/\.(png|jpe?g|webp|gif|avif|svg)$/i;
+    const assetExt=/\.(png|jpe?g|webp|gif|avif|svg|pdf|glb|gltf|obj|fbx|blend|psd)$/i;
+    const gallery=document.getElementById('gallery'),count=document.getElementById('count'),search=document.getElementById('search');
+    let assets=[];
+    async function collect(folder,depth=0){
+      if(depth>5) return [];
+      const response=await fetch(apiRoot+folder.split('/').map(encodeURIComponent).join('/')+'?ref='+branch);
+      if(!response.ok){if(response.status===404) return [];throw new Error('GitHub returned '+response.status);}
+      const contents=await response.json();
+      if(!Array.isArray(contents)) return [];
+      const output=[];
+      for(const item of contents){
+        if(item.type==='file' && assetExt.test(item.name)) output.push(item);
+        else if(item.type==='dir') output.push(...await collect(item.path,depth+1));
+      }
+      return output;
+    }
+    function niceName(value){return value.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();}
+    function safeUrl(value){try{const u=new URL(value);return u.protocol==='https:'?u.href:'#'}catch{return '#'}}
+    function render(){
+      const query=search.value.trim().toLowerCase();
+      const shown=assets.filter(a=>(a.path+' '+niceName(a.name)).toLowerCase().includes(query));
+      gallery.replaceChildren();
+      count.textContent=shown.length+' asset'+(shown.length===1?'':'s')+(query?' found':'');
+      if(!shown.length){const el=document.createElement('div');el.className='message';el.innerHTML=assets.length?'No assets match your search.':'<h2>Your gallery is ready</h2><p>Upload PNG, JPG, WEBP, GIF or other asset files into <strong>characters/</strong> in GitHub. They will appear here automatically when this page reloads.</p>';gallery.append(el);return}
+      for(const item of shown){
+        const link=document.createElement('a');link.className='card';link.href=safeUrl(item.download_url || item.html_url);link.target='_blank';link.rel='noopener noreferrer';link.setAttribute('aria-label','Open '+niceName(item.name));
+        const thumb=document.createElement('div');thumb.className='thumb';
+        if(imageExt.test(item.name)){const img=document.createElement('img');img.loading='lazy';img.alt=niceName(item.name);img.src=safeUrl(item.download_url);thumb.append(img)}
+        else{const symbol=document.createElement('span');symbol.className='file-symbol';symbol.textContent='▣';symbol.setAttribute('aria-hidden','true');thumb.append(symbol)}
+        const body=document.createElement('div');body.className='card-text';
+        const h=document.createElement('h2');h.textContent=niceName(item.name);
+        const meta=document.createElement('p');meta.className='meta';meta.textContent=item.path.replace(/\/[^/]+$/,'/');
+        const tag=document.createElement('span');tag.className='tag';tag.textContent=imageExt.test(item.name)?'View image ↗':'Open asset ↗';
+        body.append(h,meta,tag);link.append(thumb,body);gallery.append(link)
+      }
+    }
+    search.addEventListener('input',render);
+    collect('characters').then(items=>{assets=items.sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true}));render()}).catch(()=>{count.textContent='Unable to load assets';gallery.innerHTML='<div class="message"><h2>Unable to read character files</h2><p>GitHub may be temporarily unavailable, or the repository may not yet be public. <a href="https://github.com/Angelofthe510/castingAsset/tree/main/characters">Browse the characters folder on GitHub</a>.</p></div>'});
+  })();
+  </script>
+</body>
+</html>
